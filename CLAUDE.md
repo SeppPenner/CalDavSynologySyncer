@@ -13,7 +13,7 @@ plus the zipped binaries under `Published/`. The repository is **not** a NuGet p
 One solution `src/CalDavSynologySyncer.sln` with exactly two projects:
 
 - `src/CalDavSynologySyncer/CalDavSynologySyncer.csproj`, SDK `Microsoft.NET.Sdk.Web`, `OutputType`
-  `Exe`, target framework `net10.0`. The CalDAV access itself comes from the NuGet package
+  `Exe`, target framework `net11.0`. The CalDAV access itself comes from the NuGet package
   [HaemmerElectronics.SeppPenner.CalDAVNet](https://www.nuget.org/packages/HaemmerElectronics.SeppPenner.CalDAVNet/),
   which is the sibling repository `D:\Projekte\Github\CSharpUndVB\CalDAVNet`.
 - `src/CalDavSynologySyncer.Tests/CalDavSynologySyncer.Tests.csproj`, MSTest, added in version
@@ -102,7 +102,7 @@ dotnet test src/CalDavSynologySyncer.sln -c Release
   explicitly until version 1.1.1.0, since .NET 10 that is `NU1510` and therefore a build error. The
   types are available anyway, the reference was redundant.
 - The version of `HaemmerElectronics.SeppPenner.CalDAVNet` is 1.0.3, the newest one on nuget.org.
-  Version 1.0.4 exists in the sibling repository, drops `net9.0` and updates to Ical.Net 5.2.3,
+  Version 1.0.4 exists in the sibling repository, drops `net11.0` and updates to Ical.Net 5.2.3,
   which is a breaking change for `CalDavSynologySyncerService`. Do not bump the reference before
   that package is published and the Ical.Net 5 migration is done.
 - Versions come from GitVersion.MsBuild out of the git tags, for example `1.1.2-1` for the first
