@@ -163,8 +163,8 @@ internal sealed class CalDavSynologySyncerService : BackgroundService
                             this.Logger.Information("Adding event {Summary}, {Guid}, {Start}, {End} to calendar",
                                 icalEvent.Summary,
                                 icalEvent.Uid,
-                                icalEvent.DtStart?.AsDateTimeOffset,
-                                icalEvent.DtEnd?.AsDateTimeOffset);
+                                icalEvent.DtStart?.ToDateTimeOffset(),
+                                CalendarEventHelper.GetEnd(icalEvent)?.ToDateTimeOffset());
                             var saved = await this.calDavClient.AddOrUpdateEvent(icalEvent, this.dummyCalendar);
 
                             if (!saved)
@@ -188,15 +188,15 @@ internal sealed class CalDavSynologySyncerService : BackgroundService
                             // Check whether updates are needed.
                             var needsUpdate = false;
 
-                            if (!icalEvent.Attachments.SequenceEqual(synologyEntry.Attachments))
+                            if (!CalendarEventHelper.AttachmentsAreEqual(icalEvent.Attachments, synologyEntry.Attachments))
                             {
-                                synologyEntry.Attachments = icalEvent.Attachments;
+                                CalendarEventHelper.CopyProperty(icalEvent, synologyEntry, "ATTACH");
                                 needsUpdate = true;
                             }
 
-                            if (!icalEvent.Attendees.SequenceEqual(synologyEntry.Attendees))
+                            if (!CalendarEventHelper.AttendeesAreEqual(icalEvent.Attendees, synologyEntry.Attendees))
                             {
-                                synologyEntry.Attendees = icalEvent.Attendees;
+                                CalendarEventHelper.CopyProperty(icalEvent, synologyEntry, "ATTENDEE");
                                 needsUpdate = true;
                             }
 
@@ -230,7 +230,7 @@ internal sealed class CalDavSynologySyncerService : BackgroundService
                                 needsUpdate = true;
                             }
 
-                            if (icalEvent.Created?.AsDateTimeOffset != synologyEntry.Created?.AsDateTimeOffset)
+                            if (icalEvent.Created?.ToDateTimeOffset() != synologyEntry.Created?.ToDateTimeOffset())
                             {
                                 synologyEntry.Created = icalEvent.Created;
                                 needsUpdate = true;
@@ -242,39 +242,39 @@ internal sealed class CalDavSynologySyncerService : BackgroundService
                                 needsUpdate = true;
                             }
 
-                            if (icalEvent.DtEnd?.AsDateTimeOffset != synologyEntry.DtEnd?.AsDateTimeOffset)
+                            if (CalendarEventHelper.GetEnd(icalEvent)?.ToDateTimeOffset() != CalendarEventHelper.GetEnd(synologyEntry)?.ToDateTimeOffset())
                             {
-                                synologyEntry.DtEnd = icalEvent.DtEnd;
+                                CalendarEventHelper.CopyProperty(icalEvent, synologyEntry, "DTEND");
                                 needsUpdate = true;
                             }
 
-                            if (icalEvent.DtStamp?.AsDateTimeOffset != synologyEntry.DtStamp?.AsDateTimeOffset)
+                            if (icalEvent.DtStamp?.ToDateTimeOffset() != synologyEntry.DtStamp?.ToDateTimeOffset())
                             {
                                 synologyEntry.DtStamp = icalEvent.DtStamp;
                                 needsUpdate = true;
                             }
 
-                            if (icalEvent.DtStart?.AsDateTimeOffset != synologyEntry.DtStart?.AsDateTimeOffset)
+                            if (icalEvent.DtStart?.ToDateTimeOffset() != synologyEntry.DtStart?.ToDateTimeOffset())
                             {
                                 synologyEntry.DtStart = icalEvent.DtStart;
                                 needsUpdate = true;
                             }
 
-                            if (icalEvent.Duration != synologyEntry.Duration)
+                            if (CalendarEventHelper.GetDuration(icalEvent) != CalendarEventHelper.GetDuration(synologyEntry))
                             {
-                                synologyEntry.Duration = icalEvent.Duration;
+                                CalendarEventHelper.CopyProperty(icalEvent, synologyEntry, "DURATION");
                                 needsUpdate = true;
                             }
 
-                            if (!icalEvent.ExceptionDates.SequenceEqual(synologyEntry.ExceptionDates))
+                            if (!CalendarEventHelper.PeriodListsAreEqual(icalEvent, synologyEntry, "EXDATE"))
                             {
-                                synologyEntry.ExceptionDates = icalEvent.ExceptionDates;
+                                CalendarEventHelper.CopyProperty(icalEvent, synologyEntry, "EXDATE");
                                 needsUpdate = true;
                             }
 
-                            if (!icalEvent.ExceptionRules.SequenceEqual(synologyEntry.ExceptionRules))
+                            if (!CalendarEventHelper.RecurrencePatternsAreEqual(icalEvent, synologyEntry, "EXRULE"))
                             {
-                                synologyEntry.ExceptionRules = icalEvent.ExceptionRules;
+                                CalendarEventHelper.CopyProperty(icalEvent, synologyEntry, "EXRULE");
                                 needsUpdate = true;
                             }
 
@@ -292,11 +292,13 @@ internal sealed class CalDavSynologySyncerService : BackgroundService
 
                             if (icalEvent.IsAllDay != synologyEntry.IsAllDay)
                             {
-                                synologyEntry.IsAllDay = icalEvent.IsAllDay;
+                                // Ical.Net 5 derives the value from the start. The start of the source is the same
+                                // moment, as a date or as a date with time.
+                                synologyEntry.DtStart = icalEvent.DtStart;
                                 needsUpdate = true;
                             }
 
-                            if (icalEvent.LastModified?.AsDateTimeOffset != synologyEntry.LastModified?.AsDateTimeOffset)
+                            if (icalEvent.LastModified?.ToDateTimeOffset() != synologyEntry.LastModified?.ToDateTimeOffset())
                             {
                                 synologyEntry.LastModified = icalEvent.LastModified;
                                 needsUpdate = true;
@@ -339,21 +341,21 @@ internal sealed class CalDavSynologySyncerService : BackgroundService
                                 needsUpdate = true;
                             }
 
-                            if (!icalEvent.RecurrenceDates.SequenceEqual(synologyEntry.RecurrenceDates))
+                            if (!CalendarEventHelper.PeriodListsAreEqual(icalEvent, synologyEntry, "RDATE"))
                             {
-                                synologyEntry.RecurrenceDates = icalEvent.RecurrenceDates;
+                                CalendarEventHelper.CopyProperty(icalEvent, synologyEntry, "RDATE");
                                 needsUpdate = true;
                             }
 
-                            if (icalEvent.RecurrenceId?.AsDateTimeOffset != synologyEntry.RecurrenceId?.AsDateTimeOffset)
+                            if (icalEvent.RecurrenceIdentifier?.StartTime.ToDateTimeOffset() != synologyEntry.RecurrenceIdentifier?.StartTime.ToDateTimeOffset())
                             {
-                                synologyEntry.RecurrenceId = icalEvent.RecurrenceId;
+                                synologyEntry.RecurrenceIdentifier = icalEvent.RecurrenceIdentifier;
                                 needsUpdate = true;
                             }
 
-                            if (!icalEvent.RecurrenceRules.SequenceEqual(synologyEntry.RecurrenceRules))
+                            if (!CalendarEventHelper.RecurrencePatternsAreEqual(icalEvent, synologyEntry, "RRULE"))
                             {
-                                synologyEntry.RecurrenceRules = icalEvent.RecurrenceRules;
+                                CalendarEventHelper.CopyProperty(icalEvent, synologyEntry, "RRULE");
                                 needsUpdate = true;
                             }
 
@@ -410,8 +412,8 @@ internal sealed class CalDavSynologySyncerService : BackgroundService
                                 this.Logger.Information("No update needed for event {Summary}, {Guid}, {Start}, {End}",
                                     icalEvent.Summary,
                                     icalEvent.Uid,
-                                    icalEvent.DtStart?.AsDateTimeOffset,
-                                    icalEvent.DtEnd?.AsDateTimeOffset);
+                                    icalEvent.DtStart?.ToDateTimeOffset(),
+                                    CalendarEventHelper.GetEnd(icalEvent)?.ToDateTimeOffset());
                             }
                             else
                             {
@@ -419,8 +421,8 @@ internal sealed class CalDavSynologySyncerService : BackgroundService
                                 this.Logger.Information("Updating event {Summary}, {Guid}, {Start}, {End}",
                                     icalEvent.Summary,
                                     icalEvent.Uid,
-                                    icalEvent.DtStart?.AsDateTimeOffset,
-                                    icalEvent.DtEnd?.AsDateTimeOffset);
+                                    icalEvent.DtStart?.ToDateTimeOffset(),
+                                    CalendarEventHelper.GetEnd(icalEvent)?.ToDateTimeOffset());
                                 var saved = await this.calDavClient.AddOrUpdateEvent(icalEvent, this.dummyCalendar);
 
                                 if (!saved)
@@ -444,7 +446,7 @@ internal sealed class CalDavSynologySyncerService : BackgroundService
                     foreach (var synologyEntryWithStar in synologyEntriesWithStar)
                     {
                         var correspondingCalendarEntries = synologyCalendar.Events
-                            .Where(c => c.Summary == synologyEntryWithStar.Summary.Substring(1))
+                            .Where(c => c.Summary == synologyEntryWithStar.Summary?.Substring(1))
                             .ToList();
 
                         // If there is no corresponding entry, skip the deletion.
@@ -464,7 +466,7 @@ internal sealed class CalDavSynologySyncerService : BackgroundService
 
                         // Get the first and only entry.
                         var correspondingCalendarEntry = correspondingCalendarEntries.First();
-                        var timeDifference = correspondingCalendarEntry.DtStart.AsDateTimeOffset - synologyEntryWithStar.DtStart.AsDateTimeOffset;
+                        var timeDifference = correspondingCalendarEntry.DtStart.ToDateTimeOffset() - synologyEntryWithStar.DtStart.ToDateTimeOffset();
                         var timeDifferenceAbsolute = Math.Abs(timeDifference.TotalDays);
 
                         // If the time difference is less than 4 days (absolute), delete the preliminary entry with the star.

@@ -41,9 +41,14 @@ Layout inside `src/CalDavSynologySyncer`:
 - `Constants/`: `LoggerConfig` (the Serilog configuration for one logger type), `LoggingKeys` (one
   single key) and `SystemGlobals` (the byte size formatting for the heartbeat).
 - `Exceptions/ConfigurationException.cs`: thrown by `IsValid`.
-- `Extensions/`: `DateTimeOffsetExtensions.IsExpired` and `ObjectExtensions.IsEmptyOrNull`.
+- `Extensions/`: `DateTimeOffsetExtensions.IsExpired`, `ObjectExtensions.IsEmptyOrNull` and
+  `CalDateTimeExtensions.ToDateTimeOffset`, the replacement for `AsDateTimeOffset` of Ical.Net 4.
 - `Helpers/FileHelper.TryDelete`: deletes a file and logs instead of throwing.
-- `GlobalUsings.cs`: all usings of the project, including the alias `ILogger = Serilog.ILogger`.
+- `Helpers/CalendarEventHelper`: the comparisons and copies of the update check that Ical.Net 5 no
+  longer does the way Ical.Net 4 did, see "The update check compares 30 properties by hand" below.
+- `GlobalUsings.cs`: all usings of the project, including the alias `ILogger = Serilog.ILogger` and
+  the aliases for the two NodaTime types `DateTimeZoneProviders` and `LocalDateTime`. A
+  `global using NodaTime` would clash with `Duration` and `Period` of Ical.Net.
 - `appsettings.json`: the shipped configuration, filled with placeholders only.
   `Properties/launchSettings.json` is the Visual Studio profile.
 - `Dockerfile` and `Dockerfile.armv7`: the two images. They only copy a finished publish output,
@@ -63,7 +68,14 @@ Layout inside `src/CalDavSynologySyncer.Tests`:
 - `DateTimeOffsetExtensionsTests.cs` and `ObjectExtensionsTests.cs`: the two extensions, including
   the default timestamp that makes the first heartbeat fire and the lazy enumerable that is only
   pulled once.
-- `TestDataProvider.cs`: the valid configuration, the logger factory and the temp directory helper.
+- `CalDateTimeExtensionsTests.cs`: floating values and dates as local time, UTC, time zones in
+  winter and summer, Windows time zone ids, the gap and the ambiguous hour of the clock change, the
+  unknown time zone and the date with a time zone.
+- `CalendarEventHelperTests.cs`: attachments, attendees, end and duration, exception and recurrence
+  dates, recurrence rules and the copies, always between two separately loaded events, with the
+  results Ical.Net 4 had.
+- `TestDataProvider.cs`: the valid configuration, the logger factory, the temp directory helper and
+  `LoadCalendar`/`LoadEvent`, which wrap ICS lines into a calendar with one event.
   `CollectingSink.cs`: a Serilog sink that keeps the events in memory, that is how a test sees what
   the code logged. `GlobalUsings.cs`: all usings of the test project.
 
@@ -101,10 +113,16 @@ dotnet test src/CalDavSynologySyncer.sln -c Release
   `Microsoft.Extensions.Configuration.Json` and `Microsoft.Extensions.Hosting` were referenced
   explicitly until version 1.1.1.0, since .NET 10 that is `NU1510` and therefore a build error. The
   types are available anyway, the reference was redundant.
-- The version of `HaemmerElectronics.SeppPenner.CalDAVNet` is 1.0.3, the newest one on nuget.org.
-  Version 1.0.4 exists in the sibling repository, drops `net11.0` and updates to Ical.Net 5.2.3,
-  which is a breaking change for `CalDavSynologySyncerService`. Do not bump the reference before
-  that package is published and the Ical.Net 5 migration is done.
+- The version of `HaemmerElectronics.SeppPenner.CalDAVNet` is 1.1.0 (`net10.0` and `net11.0`),
+  which brings Ical.Net 5.2.4 and NodaTime transitively, there is no own reference to either of
+  them. The migration from Ical.Net 4 to 5 was done in version 1.1.3.0. Ical.Net 5 changed the
+  semantics under the same names, so code that compiles is not automatically code that behaves the
+  same: `CalDateTime.AsUtc` takes a floating value as UTC and throws on an unknown time zone, use
+  `ToDateTimeOffset` instead. Attachments, attendees and recurrence rules have no value equality
+  anymore, `SequenceEqual` compares references, compare them with `CalendarEventHelper`. A missing
+  end or duration is no longer calculated on load, use `CalendarEventHelper.GetEnd` and
+  `GetDuration`. The setters for attachments and attendees write parameters into the event they
+  copy from, use `CalendarEventHelper.CopyProperty`.
 - Versions come from GitVersion.MsBuild out of the git tags, for example `1.1.2-1` for the first
   commit after tag `1.1.1`. Never edit a version property or an assembly version by hand.
 - Restore needs nuget.org. If a private feed is configured globally on the machine and answers 404
@@ -112,12 +130,12 @@ dotnet test src/CalDavSynologySyncer.sln -c Release
   `dotnet build src/CalDavSynologySyncer.sln --source https://api.nuget.org/v3/index.json`.
 - Tests are MSTest, in the single test project `src/CalDavSynologySyncer.Tests`, which follows the
   same package set as the sibling repositories: `Microsoft.NET.Test.Sdk`, `MSTest.TestAdapter`,
-  `MSTest.TestFramework`, `coverlet.collector` and `GitVersion.MsBuild`. `dotnet test` runs 34 tests,
+  `MSTest.TestFramework`, `coverlet.collector` and `GitVersion.MsBuild`. `dotnet test` runs 59 tests,
   they need no network and no CalDAV server. Use `Assert.ThrowsExactly`, `Assert.ThrowsException` is
   gone in MSTest 4. Never claim a test run happened without running it.
-- The synchronisation itself has no test coverage, it needs a server to answer. A behaviour change
-  there is verified by running the service against a CalDAV server, or at least by starting the
-  published binary and reading the log output.
+- The synchronisation itself has no test coverage, it needs a server to answer, the comparisons it
+  uses have. A behaviour change there is verified by running the service against a CalDAV server, or
+  at least by starting the published binary and reading the log output.
 - The service needs a reachable CalDAV server and a reachable ICS url. With the placeholder
   `appsettings.json` it starts, logs the heartbeat and logs an error per cycle, that is the cheapest
   smoke test.
@@ -206,7 +224,20 @@ Do not silently "clean up" these, they are existing behaviour:
   parameter only exists because the library needs a calendar to serialize into.
 - **The update check compares 30 properties by hand.** `TryRunServiceTask` has one `if` per
   `CalendarEvent` property and sets `needsUpdate`. `Parent` is commented out on purpose, comparing
-  it would report a difference for every event. Adding a property means adding another `if`.
+  it would report a difference for every event. Adding a property means adding another `if`. The
+  comparisons are the ones of Ical.Net 4: dates by their moment (`ToDateTimeOffset`), end and
+  duration as calculated values (`GetEnd`, `GetDuration`, an event with `DTEND` equals the same one
+  with `DURATION`), the lists through `CalendarEventHelper`. `Organizer` and `GeographicLocation` are
+  compared by reference with `!=`, so every event that has one of them is written again in every
+  cycle. That was already the case with Ical.Net 4, it is not a migration error. The values are
+  copied to the Synology entry because a second event of the source with the same uid is compared
+  against that entry again, and the star rule reads its summary and start.
+- **Dates with a time zone count as local dates.** ICS files like the sample in `doc/` write all
+  day events as `DTSTART;TZID=Europe/Berlin;VALUE=DATE`. Ical.Net 5 drops the time zone of a date as
+  RFC 5545 demands, so the date is compared and logged as midnight of the machine, and the uploaded
+  event carries no `TZID` on its dates anymore. Ical.Net 4 used midnight of the given time zone. Both
+  are the same as long as the machine runs in that time zone, the Docker images set
+  `TZ=Europe/Berlin`.
 - **The Dockerfiles do not build.** Both consist of `FROM`, `WORKDIR /app`, `COPY publish .`, the
   environment and the `CMD`. `dotnet publish --output publish/` has to run first, in
   `src/CalDavSynologySyncer`, which is also the build context. The two files are identical except

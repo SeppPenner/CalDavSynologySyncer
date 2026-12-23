@@ -73,6 +73,30 @@ internal static class TestDataProvider
     }
 
     /// <summary>
+    /// Loads a calendar with one event out of the given lines. The event gets a uid, the lines are written the way
+    /// they appear in an ICS file.
+    /// </summary>
+    /// <param name="lines">The lines of the event.</param>
+    /// <returns>The loaded <see cref="Ical.Net.Calendar"/>.</returns>
+    public static Ical.Net.Calendar LoadCalendar(params string[] lines)
+    {
+        var text = string.Join(
+            "\r\n",
+            ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//CalDavSynologySyncer//Tests//EN", "BEGIN:VEVENT", "UID:test-event", ..lines, "END:VEVENT", "END:VCALENDAR", string.Empty]);
+        return CalendarCollection.Load(text).Single();
+    }
+
+    /// <summary>
+    /// Loads one event out of the given lines, see <see cref="LoadCalendar"/>.
+    /// </summary>
+    /// <param name="lines">The lines of the event.</param>
+    /// <returns>The loaded <see cref="CalendarEvent"/>.</returns>
+    public static CalendarEvent LoadEvent(params string[] lines)
+    {
+        return LoadCalendar(lines).Events.Single();
+    }
+
+    /// <summary>
     /// Creates an own directory below the temp path for one test.
     /// </summary>
     /// <returns>The full path of the created directory as <see cref="string"/>.</returns>

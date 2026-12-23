@@ -14,11 +14,14 @@ global using CalDavSynologySyncer.Helpers;
 
 global using Ical.Net;
 global using Ical.Net.CalendarComponents;
+global using Ical.Net.DataTypes;
 
 global using Serilog;
 global using Serilog.Core;
 global using Serilog.Events;
 global using Serilog.Exceptions;
 
+global using DateTimeZoneProviders = NodaTime.DateTimeZoneProviders;
 global using ILogger = Serilog.ILogger;
+global using LocalDateTime = NodaTime.LocalDateTime;
 #pragma warning restore IDE0065 // Die using-Anweisung wurde falsch platziert.

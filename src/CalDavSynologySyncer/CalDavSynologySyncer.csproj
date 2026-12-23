@@ -27,8 +27,7 @@
         <PackageReference Include="Serilog.Extensions.Logging" Version="11.0.1" />
         <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2" />
         <PackageReference Include="Serilog.Sinks.Telegram.Alternative" Version="1.7.0" />
-        <!-- The latest version on nuget.org, 1.0.4 of the sibling repository is not published yet. -->
-        <PackageReference Include="HaemmerElectronics.SeppPenner.CalDAVNet" Version="1.0.3" />
+        <PackageReference Include="HaemmerElectronics.SeppPenner.CalDAVNet" Version="1.1.0" />
     </ItemGroup>
 
 </Project>
