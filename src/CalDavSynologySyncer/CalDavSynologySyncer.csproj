@@ -26,7 +26,7 @@
         <PackageReference Include="Serilog.Exceptions" Version="8.4.0" />
         <PackageReference Include="Serilog.Extensions.Logging" Version="11.0.1" />
         <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2" />
-        <PackageReference Include="Serilog.Sinks.Telegram.Alternative" Version="1.7.0" />
+        <PackageReference Include="Serilog.Sinks.Telegram.Alternative" Version="1.8.0" />
         <PackageReference Include="HaemmerElectronics.SeppPenner.CalDAVNet" Version="1.1.0" />
     </ItemGroup>
 
